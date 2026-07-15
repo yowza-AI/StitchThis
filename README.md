@@ -15,8 +15,6 @@ Democratize cross-stitch design via AI. A user with no pattern expertise can:
 4. List for sale on the marketplace
 5. Earn revenue when someone buys their pattern
 
-This isn't "add AI to existing product." **AI is the business model.**
-
 ---
 
 ## How It Works
@@ -46,7 +44,7 @@ Free users get 5/month, $5 per extra
 
 ## Why This Architecture Matters
 
-### 1. AI Isn't Decoration—It's Revenue
+### 1. AI Isn't Decoration—It Create More Intelligent Patterns
 
 - **Freemium model**: Users see value immediately ("$5 per generation")
 - **Tiers capture everyone**: Casual (free), hobbyists (subscriber), commercial (pay-per-use)
