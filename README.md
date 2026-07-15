@@ -1,84 +1,106 @@
-# StitchThis: AI-Powered Cross-Stitch Pattern Marketplace
+﻿# 🪡 StitchThis: Cross-Stitch Pattern Design & Community
 
-> **Problem**: Hand-making cross-stitch patterns is slow, inconsistent, and blocks scaling a craft marketplace.
+> **The problem**: Converting a photo to a cross-stitch pattern is time-consuming and error-prone. Portraits look degraded. Colors don't optimize for stitching. Designers waste hours on mechanical work instead of creative refinement.
 
-**StitchThis solves this** with AI-powered image-to-pattern generation: upload a photo, get a production-ready pattern in 15-30 seconds. Users design patterns, list them for sale, and the platform handles commerce—powered by AI at the core.
-
----
-
-## The Vision
-
-Democratize cross-stitch design via AI. A user with no pattern expertise can:
-1. Upload a photo (portrait, landscape, pet)
-2. AI generates a precise stitch grid (thread palette, color matching, aesthetic quality)
-3. Review and refine in the editor
-4. List for sale on the marketplace
-5. Earn revenue when someone buys their pattern
+**StitchThis solves this** with AI-assisted pattern generation that preserves facial features, simplifies thread palettes, and removes visual noise — then lets you refine, share, and collaborate with other stitchers.
 
 ---
 
-## How It Works
+## What You Can Do
 
-```
-User Photo
-    ↓
-[AI Pattern Generation (async)]
-├─ Color quantization (thread palette constraints)
-├─ Aesthetic preservation (not naive downsampling)
-├─ Stitch density optimization
-└─ Preview generation + grid export
-    ↓
-Pattern Asset (stored once, shared across projects + store)
-    ↓
-User can:
-├─ Keep private (project workspace)
-├─ List for sale (seller marketplace)
-└─ Both simultaneously (project + listing)
-    ↓
-Sales → Revenue per pattern
-Subscribers get unlimited generations
-Free users get 5/month, $5 per extra
-```
+### Generate Patterns from Photos
+
+1. **Upload a photo** (portrait, pet, landscape, etc.)
+2. **AI generates a starting pattern** (face-aware, no confetti, optimized thread count)
+3. **Refine in the editor** (adjust stitch density, thread colors, add touches)
+4. **Export** (PDF pattern, thread shopping list, grid for framing)
+
+### Collaborate & Share
+
+1. **Share with friends** (private link or public gallery)
+2. **Collect feedback** (comments, suggestions from other stitchers)
+3. **Create variations** (remix colors, resize, fork and personalize)
+4. **Give credit** (variants show who created the original)
+
+### Discover Community Patterns
+
+1. **Browse galleries** (by theme, difficulty, creator)
+2. **Learn techniques** (see how others solved tricky areas)
+3. **Download patterns** (free or by permission)
 
 ---
 
-## Why This Architecture Matters
+## The AI That Matters
 
-### 1. AI Isn't Decoration—It Create More Intelligent Patterns
+Pattern generation isn't just "downsampling a photo." It understands cross-stitch as a craft:
 
-- **Freemium model**: Users see value immediately ("$5 per generation")
-- **Tiers capture everyone**: Casual (free), hobbyists (subscriber), commercial (pay-per-use)
-- **Unit economics**: AI cost is transparent to business, not buried in infrastructure
+1. **Face Detection (RetinaFace)** — Detects faces in the image
+2. **Face Segmentation (BiSeNet)** — Marks face regions to preserve detail
+3. **Confetti Reduction** — Eliminates isolated single stitches (visual noise)
+4. **Smart Color Quantization** — Selects optimal thread palette (25-50 colors, not 256)
+5. **Face-Aware Pixel Assignment** — Protects faces from distortion
+6. **Multi-Pass Refinement** — Adjusts for stitch floor + edge quality
 
-### 2. Async Processing Under Commerce Constraints
+**The result**: A portrait pattern looks recognizable and stitchable, not degraded. The designer can then refine it further.
 
-- Pattern generation queued immediately (fast UX)
-- Celery workers process in background (cheap scaling)
-- Billing charged at queueing time (simpler reconciliation)
-- Failed task doesn't lose user's image (graceful degradation)
+---
 
-### 3. Three-Tier Payment System (One Coherent Handler)
-
-- Cart checkout (marketplace purchases)
-- Subscriptions ($9.99/month unlimited generations)
-- Usage-based ($5 per generation)
-
-All flow through one Stripe webhook handler with clear state logic—no hidden complexity.
-
-### 4. Shared Data Model (Zero Duplication)
+## Architecture
 
 ```
-PatternAsset (once)
-├─ Preview image, grid data, thread palette, stitch count
-└─ Referenced by both Project (private) and StoreListing (commercial)
-
-Same pattern can be:
-├─ Private in a Project
-├─ For sale in the Marketplace
-└─ Both at the same time
+┌──────────────────────────┐
+│ Frontend (Next.js)       │
+│ ├─ Pattern generator UI  │
+│ ├─ Collaborative editor  │
+│ ├─ Community gallery     │
+│ └─ Sharing & comments    │
+└────────────┬─────────────┘
+             ↓
+┌──────────────────────────────────┐
+│ Backend (Django + DRF)           │
+│ ├─ Auth (JWT)                    │
+│ ├─ Projects (user workspace)     │
+│ ├─ Patterns (grid data)          │
+│ ├─ Community (sharing, comments) │
+│ └─ Threads (floss catalog)       │
+└────────────┬─────────────────────┘
+             ↓
+┌──────────────────────────────────┐
+│ Async Tasks (Celery + Redis)     │
+│ └─ Pattern generation (ML models)│
+└────────────┬─────────────────────┘
+             ↓
+┌──────────────────────────────────┐
+│ Storage (PostgreSQL + S3)        │
+│ ├─ User accounts, projects       │
+│ ├─ Pattern grid data             │
+│ ├─ Community interactions        │
+│ └─ Pattern previews              │
+└──────────────────────────────────┘
 ```
 
-No duplication of grid data, preview, metadata. Single source of truth.
+**Key Design Decisions:**
+
+1. **Async Pattern Generation** (Celery)
+   - Generation takes 15-30s; queued asynchronously
+   - User sees progress bar, not blocked
+   - Scales independently from web server
+
+2. **PatternAsset as Core Entity**
+   - One pattern used by: projects (private) + shared patterns (community)
+   - No duplication of grid data, preview, thread list
+   - Single source of truth
+
+3. **Face-Aware Generation**
+   - Portraits are the highest-value use case
+   - RetinaFace detects faces, BiSeNet masks them
+   - Pixel assignment respects face regions
+   - Result: recognizable faces in stitch patterns
+
+4. **Collaborative by Default**
+   - Patterns are shareable (users opt out, not in)
+   - Comments, attribution, versioning built-in
+   - Community galleries encourage discovery
 
 ---
 
@@ -86,29 +108,22 @@ No duplication of grid data, preview, metadata. Single source of truth.
 
 | Layer | Technology | Why |
 |-------|-----------|-----|
-| **Frontend** | Next.js + React + TypeScript | Modern, App Router, great DX |
-| **Backend** | Django + DRF + PostgreSQL | Battle-tested e-commerce, ACID transactions |
-| **Async** | Celery + Redis | Handles pattern generation queues |
-| **Payments** | Stripe | Checkout + subscriptions + usage billing |
-| **Storage** | S3 | Scales horizontally (multi-server deployments) |
-| **AI** | Image processing pipeline | Color quantization, aesthetic preservation |
+| **Frontend** | Next.js 16 + React + TypeScript | Modern, App Router, type-safe |
+| **Backend** | Django 6 + DRF | Battle-tested for social features |
+| **Async** | Celery + Redis | Decouples generation from requests |
+| **Database** | PostgreSQL | ACID, reliable for shared state |
+| **Storage** | S3 (optional) | Scales to multiple servers |
+| **ML** | RetinaFace + BiSeNet (ONNX) | Face detection + segmentation |
 
 ---
-
-## Architecture Decisions
-
-See [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) for detailed ADRs:
-
-- **ADR-1**: Image-to-pattern AI as core business logic (not a feature)
-- **ADR-2**: Async pattern generation over synchronous
-- **ADR-3**: Three-tier payment system (one webhook handler)
-- **ADR-4**: Shared core entity (PatternAsset)
-- **ADR-5**: Freemium + subscription + usage-based revenue
-- **ADR-6**: Next.js frontend + Django backend (separation of concerns)
-- **ADR-7**: S3 for pattern previews (not local storage)
-- **ADR-8**: PostgreSQL + transactional integrity (not eventual consistency)
 
 ## Development Approach
 
 
-This matters: shows how to direct AI tools for velocity without compromising architectural integrity. Every layer boundary, payment flow, and data model reflects deliberate decisions.
+This demonstrates: building a **community-first design tool** where AI enhances (not replaces) human creativity, enabling designers to focus on what matters — artistic choices, not mechanical work.
+
+---
+
+**Status**: In development  
+**Users**: Cross-stitch designers, hobbyists, learners  
+**Ethos**: Community-driven, craft-focused, credit-first

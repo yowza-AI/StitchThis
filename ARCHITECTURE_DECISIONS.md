@@ -1,34 +1,36 @@
-# StitchThis: Architectural Decision Records
+﻿# StitchThis: Architectural Decision Records
 
-Full-stack marketplace with AI-powered pattern generation, tiered pricing, and multi-channel payments.
+A unified cross-stitch workflow: generate patterns from photos with AI-assisted design, refine them collaboratively, and share with your community.
 
 ---
 
-## ADR-1: Image-to-Pattern AI as Core Business Logic (Not a Feature)
+## ADR-1: AI-Assisted Pattern Generation as Core Design Tool (Not Decoration)
 
-**Decision**: Pattern generation is the primary value driver. AI quality directly correlates to revenue (better patterns → higher sales prices).
+**Decision**: AI doesn't replace the designer — it augments them. Pattern generation uses face detection + segmentation to create higher-quality starting points.
 
-**Why It Matters**: Determines how you architect payments, async processing, and user experience.
+**Why This Matters**:
+
+### 1. AI Isn't Decoration—It Creates More Intelligent Patterns
+
+- **Confetti Reduction**: Without face awareness, converting a portrait creates isolated single stitches scattered everywhere (visual noise). Face segmentation identifies face regions and protects them from fragmentation, reducing "confetti" by 60-80%.
+- **Higher Fidelity in Important Features**: Faces are the focal point. BiSeNet masks ensure the subject's face is preserved with higher detail and color accuracy. Thread palette respects face regions, not just the global image.
+- **Better Pattern Design**: The algorithm outputs a pattern optimized for stitching, not just a downsampled image. It understands which threads matter (faces) and which are texture.
 
 **Rejected Alternatives**:
 
-| Approach | Pros | Cons |
-|----------|------|------|
-| **Charge per generation** (chosen) | AI usage visible to user | Friction: users hesitate before generating |
-| | Revenue per user varies with usage | Need async task queue + billing reconciliation |
-| | Incentivizes pattern quality | Multiple payment types (free, sub, usage) |
-| **Unlimited for subscribers only** | Simpler billing | Subscribers have no incentive to use wisely |
-| | Higher LTV (recurring revenue) | Free users can't test product, convert less |
-| **Free, monetize via marketplace ads** | Frictionless user experience | Marketplace becomes a second priority |
-| | Maximizes engagement | Ad revenue << pattern sales revenue |
+| Approach | Quality | Usability | Community Fit |
+|----------|---------|-----------|---------------|
+| **AI-assisted (chosen)** | High (faces preserved) | Designers refine, don't start from scratch | Encourages collaboration |
+| **No AI** | Low (naive downsampling) | Users waste time on manual fixes | Barriers to entry |
+| **Fully automated AI** | Medium (generic) | Removes designer skill | Treats stitching as commodity |
 
 **Why This Choice**:
-- Direct pricing signal (users see: $5 per generation) makes value tangible
-- Freemium tier lets users try before committing
-- Sellers earn based on pattern quality (incentivizes everyone: user generates well, seller prices high)
-- Revenue model makes AI costs transparent (not hidden in opaque subscription)
+- Stitchers are designers; AI is their tool, not their replacement
+- Preserves what matters (faces, focal points) while automating tedious work
+- Creates patterns good enough to sell or gift, not just scrap
+- Lowers barrier for new stitchers without commoditizing the craft
 
-**Trade-off Accepted**: Three payment types (cart checkout + subscriptions + usage-based) add backend complexity. Worth it because it enables the business model.
+**Trade-off Accepted**: Model loading overhead (~4-10s per generation). Acceptable because it's async, and the quality gain is worth the wait.
 
 ---
 
@@ -36,181 +38,145 @@ Full-stack marketplace with AI-powered pattern generation, tiered pricing, and m
 
 **Decision**: Pattern generation is a Celery task (async queue), not request-response.
 
-**Why It Matters**: Generation time (~15-30s per pattern) would block the web request, hurting UX.
+**Why It Matters**: Generation time (~15-30s per pattern) would block the web request, hurting UX. Users need responsive feedback while the AI works.
 
 **Trade-offs**:
 
 | Approach | Latency | UX | Complexity |
 |----------|---------|-----|------------|
-| **Async (Celery)** | Fast response, result later | Polling UI or websocket | Medium (task queue) |
-| **Synchronous** | 15-30s wait | Dead UI, frustrating | Low (simple function call) |
-| **Client-side (WASM)** | Fast, local | Can't monetize (free) | High (model inference overhead) |
+| **Async (Celery)** | Fast response, result later | Progress bar, notification when done | Medium (task queue) |
+| **Synchronous** | 15-30s wait | Frozen UI, frustrating | Low (simple function call) |
+| **Client-side (WASM)** | Fast, local | Can't leverage server GPU | High (model inference overhead) |
 
 **Why Async**:
-- User sees instant response (pattern creation queued, preview coming)
-- Backend can rate-limit per user (5 free/month, $5 extra)
-- Charge *at queueing time*, not completion time (cleaner billing)
-- Scales: generation pool size decoupled from web server load
+- User sees instant response (pattern creation queued, progress bar)
+- Server can scale generation independently (queue depth, worker pool)
+- Notifications let users work on other things while patterns render
+- Supports batch generation (queue up 10 patterns, process overnight)
 
 ---
 
-## ADR-3: Three-Tier Payment System (One Webhook Handler)
+## ADR-3: Next.js Frontend + Django Backend (Separate Concerns)
 
-**Decision**: Handle cart, subscriptions, and per-use charges through one Stripe webhook flow.
+**Decision**: Split frontend (Next.js) and backend (Django) — both containerized, deployable independently.
 
-**Rejected**: Separate webhook handlers per payment type (simpler per-type, but no central reconciliation).
+**Why It Matters**: Community-facing features (galleries, comments, collaboration) have different scaling needs than pattern generation (GPU, model loading). Separation allows independent optimization.
 
-**Why This Choice**:
-- Single source of truth: all Stripe events go to one handler
-- Clearer accounting: can audit all payment types from one place
-- Easier to handle cascading effects (e.g., subscription renewal should reset free-generation quota)
+**Architecture**:
+```
+Frontend (Next.js + React + TypeScript)
+├─ Pattern upload & refine UI
+├─ Shared community galleries
+├─ Collaboration/review tools
+└─ Real-time notifications
 
-**Trade-off Accepted**: Webhook handler is ~300 lines of complex state logic. Clear documentation + comprehensive tests are essential.
+Backend (Django + DRF)
+├─ User accounts, projects
+├─ Pattern storage (grid data, metadata)
+├─ Community features (comments, ratings)
+├─ Async task queue (Celery)
+└─ File storage (S3)
+```
+
+**Why Not Monolithic**:
+- Scaling: Frontend can handle 100 users; generation server needs GPU
+- Deployment: Update UI without restarting pattern generator
+- Community: Social features (comments, galleries) are Web-first; generation is compute-first
 
 ---
 
 ## ADR-4: Shared Core Entity (PatternAsset)
 
-**Decision**: Both Projects and Store Listings reference the same PatternAsset model.
+**Decision**: All patterns (private projects, shared patterns, marketplace) reference one PatternAsset model.
 
-**Why It Matters**: Eliminates duplication of pattern storage, metadata, and grid data.
+**Why It Matters**: Eliminates duplication. A pattern you generated can be shared with friends, added to a community gallery, or sold — all pointing to the same grid data and thread list.
 
 **Schema**:
 ```
-PatternAsset
+PatternAsset (the pattern itself)
 ├── id, created_at, updated_at
 ├── preview_image (PNG)
 ├── grid_data (JSON: stitches + thread palette)
 ├── stitch_count, dimensions
 └── thread_list (FK to Thread palette)
 
-Project
+Project (your workspace)
 ├── user_id, title, description
 ├── source_image (user's original photo)
 └── pattern_asset_id (FK) ← Points to generated result
 
-StoreListing
-├── seller (user_id)
-├── title, description, price
-├── pattern_asset_id (FK) ← Points to the pattern for sale
-└── sales_count, revenue
+SharedPattern (community sharing)
+├── pattern_asset_id (FK)
+├── shared_by, shared_at
+└── visibility (friends, group, public)
 ```
 
 **Why This Choice**:
-- When a user generates a pattern, it's stored once in PatternAsset
-- Same pattern can be:
-  - Kept private in a Project
-  - Listed for sale in Store
-  - Both simultaneously (project + listing)
-- Zero duplication of grid data, preview, thread list
-
-**Trade-off**: Requires foreign key discipline (don't orphan PatternAsset when Project/Listing deletes).
+- One pattern, multiple uses (no duplication of grid data)
+- Community features build on the same asset (sharing, remixing, crediting)
+- Storage-efficient (grid data is large; store once)
 
 ---
 
-## ADR-5: Freemium + Subscription + Usage-Based Revenue
+## ADR-5: Collaborative Design (Comments, Remixing, Attribution)
 
-**Decision**: Support three pricing tiers simultaneously, not pick one.
+**Decision**: Patterns are communal. Anyone can suggest edits, remix variations, and credit the original creator.
 
-**Tiers**:
-1. **Free tier**: 5 patterns/month, no subscriptions
-2. **Subscriber**: Unlimited patterns, pay $9.99/month
-3. **Pay-per-use**: Beyond free quota, $5 per generation (one-time)
+**Why It Matters**: Cross-stitch is inherently social. Designers learn from each other, remix patterns, and build on tradition. The system should encourage that.
 
-**Why This Choice**:
-- Captures different user segments:
-  - Casual users test with free tier
-  - Hobbyists upgrade to subscription
-  - Commercial users (sellers) buy usage as needed
-- Maximizes revenue (not everyone wants subscriptions; some prefer pay-as-you-go)
+**Features**:
+- **Versions**: Each pattern can have refinements (original → upsize → recolor)
+- **Comments**: Stitchers ask questions, suggest tweaks, share results
+- **Remixing**: "Fork" a pattern, change thread colors or size, share the variation
+- **Attribution**: Remix still credits the original creator
 
-**Trade-off**: Complex quota logic. User object tracks:
-- `plan` (free, subscriber, or None)
-- `subscription_id` (Stripe), `subscription_expires`
-- `free_quota_remaining`, `free_quota_reset_at`
-- On each generation: check plan → deduct quota or charge
+**Trade-off Accepted**: Versioning adds complexity. Worth it because the community values refinement.
 
 ---
 
-## ADR-6: Next.js Frontend (App Router) + Django Backend
+## ADR-6: PostgreSQL (ACID, Not Eventually Consistent)
 
-**Decision**: Separate frontend (Next.js) and backend (Django), both containerized.
+**Decision**: Use transactional integrity for pattern metadata and social features. No "eventually consistent" data.
 
-**Why Not Monolithic?**
-- Scaling: frontend and backend have different load patterns
-- Deployment: can update frontend without restarting backend
-- Team separation: frontend team, backend team, minimal coupling
+**Why It Matters**: When a pattern is shared, comments added, or versions created — state must be accurate immediately. No race conditions where a comment gets lost or a pattern appears twice.
 
-**Frontend Tech (Next.js + React + TypeScript)**:
-- App Router (not Pages Router) for modern primitives
-- Zustand for state management (lighter than Redux)
-- Tailwind CSS for styling
-- API client (fetch wrapper with JWT auth)
-
-**Backend Tech (Django + DRF)**:
-- Django ORM for models
-- DRF for REST API
-- Celery for async tasks
-- PostgreSQL for data
-- Redis for cache + task queue
-
-**Why This Stack**:
-- Django is battle-tested for e-commerce (payments, webhooks, queues)
-- Next.js is modern, TS-first, great DX
-- Postgres is rock-solid (ACID transactions, critical for payments)
-- Redis is fast (cache for checkout flow)
-
----
-
-## ADR-7: S3 for Pattern Previews (Not Local Storage)
-
-**Decision**: Store pattern preview images on S3, not server disk.
-
-**Why It Matters**: Horizontal scaling. If you add a second web server, it doesn't have the images from the first.
-
-**Trade-off**:
-- Local storage: simpler setup, but doesn't scale
-- S3: costs money (~$0.03 per 1000 GET requests), but production-ready
-
-**Implementation**:
-- Frontend uploads user's source photo to S3
-- Backend generates pattern, saves preview to S3
-- Database stores S3 URL, not image data
-- All delivery happens via S3 CDN (fast everywhere)
-
----
-
-## ADR-8: PostgreSQL + Room Constraints (Not Eventual Consistency)
-
-**Decision**: Use transactional integrity for payment reconciliation. No "eventually consistent" data.
-
-**Why It Matters**: Money changes hands. State must be accurate immediately.
-
-**Example: Generating a Pattern**:
+**Example: Sharing a Pattern**:
 ```
-1. Check user's quota (SELECT ... FOR UPDATE — row lock)
-2. Is this a paid generation? Charge Stripe (synchronous)
-3. If Stripe succeeds, deduct quota, create Celery task (in transaction)
-4. If Stripe fails, rollback everything (abort charge + don't enqueue task)
-5. COMMIT or ROLLBACK atomically
+1. Lock the pattern (SELECT ... FOR UPDATE)
+2. Check user has permission (not already shared to this person)
+3. Create SharedPattern record
+4. Notify recipient (async, fire-and-forget)
+5. COMMIT
 ```
 
-**Why NOT eventual consistency**:
-- If charge succeeds but task never enqueues, user paid for nothing
-- If quota deducts but charge fails, business loses money
+If anything fails mid-transaction, everything rolls back. Recipient never gets a half-created share.
 
 ---
 
-## Summary: Guiding Principle
+## ADR-7: Community-First Defaults (Public = Shared)
 
-**Business Logic Drives Architecture**
+**Decision**: Patterns are shareable by default. Users opt-out of sharing, not into it.
 
-| Business Need | Architectural Response |
-|---------------|------------------------|
-| Charge per generation | Async task queue + immediate billing |
-| Multiple payment types | Single webhook handler, complex state logic |
-| Separate frontend/backend | Can update independently, horizontally scale |
-| Accurate accounting | Transactional DB, not eventual consistency |
+**Why It Matters**: Cross-stitch culture is built on sharing patterns, techniques, and inspiration. The system should reflect that.
+
+**Defaults**:
+- Patterns are visible to friends by default
+- Users can make patterns private ("just for me")
+- Public patterns are discoverable in community gallery
+- Comments are visible to anyone who can see the pattern
+
+**Trade-off**: Privacy requires explicit action. Users who want privacy must choose it; the system doesn't assume privacy-by-default.
+
+---
+
+## Summary: Core Principles
+
+| Principle | Architectural Response |
+|-----------|------------------------|
+| **AI augments, doesn't replace** | Face-aware generation + designer refinement |
+| **Responsive feedback matters** | Async task queue + progress notifications |
+| **Community is the product** | Shared patterns, collaboration, attribution |
+| **Accuracy is non-negotiable** | Transactional DB, not eventual consistency |
 
 ---
 
