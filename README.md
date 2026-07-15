@@ -110,43 +110,7 @@ See [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md) for detailed ADRs:
 - **ADR-7**: S3 for pattern previews (not local storage)
 - **ADR-8**: PostgreSQL + transactional integrity (not eventual consistency)
 
----
-
-## For Technical Interviews
-
-See [ARCHITECT_NOTES.md](ARCHITECT_NOTES.md) for:
-- What to look for in code review
-- Technical questions I'd ask candidates
-- What this architecture demonstrates about design thinking
-
-**Key Interview Questions**:
-1. "Why is charging per generation better than 'unlimited for subscribers'?"
-2. "You have three payment types in one webhook handler. How do you prevent state machine chaos?"
-3. "Async pattern generation could fail mid-process. How does your system handle that?"
-4. "Why separate the frontend and backend? What scales differently between them?"
-
----
-
-## Full Code
-
-**This repository contains architecture documentation.** Full source code is private.
-
-For technical interviews, I can grant read-only access to the complete codebase:
-- Full Django backend (models, APIs, Celery tasks, Stripe integration)
-- Next.js frontend (components, stores, API client, type safety)
-- Docker Compose setup (local development)
-- Test suite
-
-**Contact**: yow.stephend@gmail.com
-
----
-
 ## Development Approach
 
 
 This matters: shows how to direct AI tools for velocity without compromising architectural integrity. Every layer boundary, payment flow, and data model reflects deliberate decisions.
-
----
-
-**Status**: In active development  
-**Founder**: AI Marketplace specializing in generative design
