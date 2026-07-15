@@ -1,4 +1,4 @@
-﻿# 🪡 StitchThis: Cross-Stitch Pattern Design & Community
+# 🪡 StitchThis: Cross-Stitch Pattern Design & Community
 
 > **The problem**: Converting a photo to a cross-stitch pattern is time-consuming and error-prone. Portraits look degraded. Colors don't optimize for stitching. Designers waste hours on mechanical work instead of creative refinement.
 
@@ -34,12 +34,12 @@
 
 Pattern generation isn't just "downsampling a photo." It understands cross-stitch as a craft:
 
-1. **Face Detection (RetinaFace)** — Detects faces in the image
-2. **Face Segmentation (BiSeNet)** — Marks face regions to preserve detail
-3. **Confetti Reduction** — Eliminates isolated single stitches (visual noise)
-4. **Smart Color Quantization** — Selects optimal thread palette (25-50 colors, not 256)
-5. **Face-Aware Pixel Assignment** — Protects faces from distortion
-6. **Multi-Pass Refinement** — Adjusts for stitch floor + edge quality
+1. **Face Detection** — Detects and prioritizes facial regions in the image
+2. **Face-Aware Processing** — Preserves facial detail and prevents degradation
+3. **Visual Noise Reduction** — Eliminates isolated single stitches (visual artifacts)
+4. **Color Optimization** — Selects optimal thread palette (25-50 colors, not 256)
+5. **Regional Refinement** — Protects important features from distortion
+6. **Multi-Pass Enhancement** — Iteratively improves stitch quality and clarity
 
 **The result**: A portrait pattern looks recognizable and stitchable, not degraded. The designer can then refine it further.
 
@@ -67,7 +67,7 @@ Pattern generation isn't just "downsampling a photo." It understands cross-stitc
              ↓
 ┌──────────────────────────────────┐
 │ Async Tasks (Celery + Redis)     │
-│ └─ Pattern generation (ML models)│
+│ └─ Pattern generation (ML)       │
 └────────────┬─────────────────────┘
              ↓
 ┌──────────────────────────────────┐
@@ -93,8 +93,8 @@ Pattern generation isn't just "downsampling a photo." It understands cross-stitc
 
 3. **Face-Aware Generation**
    - Portraits are the highest-value use case
-   - RetinaFace detects faces, BiSeNet masks them
-   - Pixel assignment respects face regions
+   - Computer vision preserves facial regions
+   - Pattern output respects important features
    - Result: recognizable faces in stitch patterns
 
 4. **Collaborative by Default**
@@ -113,7 +113,7 @@ Pattern generation isn't just "downsampling a photo." It understands cross-stitc
 | **Async** | Celery + Redis | Decouples generation from requests |
 | **Database** | PostgreSQL | ACID, reliable for shared state |
 | **Storage** | S3 (optional) | Scales to multiple servers |
-| **ML** | RetinaFace + BiSeNet (ONNX) | Face detection + segmentation |
+| **ML** | Computer vision + data science models | Face-aware pattern generation |
 
 ---
 
