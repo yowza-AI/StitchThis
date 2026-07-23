@@ -20,7 +20,7 @@
 1. **Share with friends** (private link or public gallery)
 2. **Collect feedback** (comments, suggestions from other stitchers)
 3. **Create variations** (remix colors, resize, fork and personalize)
-4. **Give credit** (variants show who created the original)
+4. **Give credit** (variations show who created the original)
 
 ### Discover Community Patterns
 
